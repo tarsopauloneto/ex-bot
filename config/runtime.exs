@@ -1,5 +1,9 @@
 import Config
 
+# Configuração em tempo de execução.
+# Aqui o token do Discord é lido do ambiente e propagado
+# tanto para a aplicação (`:ex_bot`) quanto para o Nostrum,
+# que usa esse valor para autenticar a conexão do bot.
 if config_env() != :test do
   discord_token =
     System.get_env("DISCORD_BOT_TOKEN") ||

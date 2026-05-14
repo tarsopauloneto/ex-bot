@@ -1,139 +1,44 @@
 defmodule ExBot.Commands.Curiosidade do
-  @moduledoc """
-  Comando `!curiosidade`.
-  """
-
   alias Nostrum.Api.Message, as: DiscordMessage
-  alias Nostrum.Struct.Message
 
-  @countries_api_url "https://restcountries.com/v3.1/name"
-  @wikipedia_api_url "https://en.wikipedia.org/api/rest_v1/page/summary"
+  def run(msg) do
+    pais =
+      msg.content
+      |> String.replace_prefix("!curiosidade", "")
+      |> String.trim()
 
-  @spec handle(Message.t()) :: :ok
-  def handle(%Message{content: "!curiosidade", channel_id: channel_id}) do
-    DiscordMessage.create(channel_id, "Use o comando assim: !curiosidade nome_do_pais")
-    :ok
-  end
+    if pais == "" do
+      DiscordMessage.create(msg.channel_id, "Use: !curiosidade nome_do_pais")
+    else
+      url = "https://restcountries.com/v3.1/name/#{URI.encode(pais)}?fields=capital,population"
 
-  def handle(%Message{content: "!curiosidade " <> pais} = msg) do
-    pais
-    |> String.trim()
-    |> buscar_pais(msg)
-  end
+      case HTTPoison.get(url) do
+        {:ok, %{status_code: 200} = response} ->
+          {:ok, paises} = Jason.decode(response.body)
+          dados = List.first(paises)
+          capital = dados["capital"] |> List.first()
+          populacao = dados["population"]
 
-  def handle(_message) do
-    :ok
-  end
+          wiki = "https://en.wikipedia.org/api/rest_v1/page/summary/#{URI.encode(capital)}"
 
-  defp buscar_pais("", msg) do
-    DiscordMessage.create(msg.channel_id, "Informe um pais valido.")
-    :ok
-  end
+          curiosidade =
+            case HTTPoison.get(wiki) do
+              {:ok, wiki_response} ->
+                {:ok, wiki_json} = Jason.decode(wiki_response.body)
+                Map.get(wiki_json, "extract", "Nao foi possivel obter um resumo da capital.")
 
-  defp buscar_pais(pais, msg) do
-    pais
-    |> montar_url_pais()
-    |> consultar_pais(msg)
-  end
+              _ ->
+                "Nao foi possivel obter um resumo da capital."
+            end
 
-  defp montar_url_pais(pais) do
-    pais_formatado = URI.encode(pais)
-    "#{@countries_api_url}/#{pais_formatado}?fields=capital,population"
-  end
+          DiscordMessage.create(
+            msg.channel_id,
+            "Capital: #{capital}\nPopulacao: #{populacao}\nCuriosidade: #{curiosidade}"
+          )
 
-  defp consultar_pais(url, msg) do
-    case HTTPoison.get(url) do
-      {:ok, %{status_code: 200, body: body}} ->
-        tratar_resposta_pais(body, msg)
-
-      {:ok, %{status_code: 404}} ->
-        DiscordMessage.create(msg.channel_id, "Pais nao encontrado.")
-        :ok
-
-      {:ok, %{status_code: _status_code}} ->
-        DiscordMessage.create(msg.channel_id, "Nao foi possivel consultar esse pais agora.")
-        :ok
-
-      {:error, _reason} ->
-        DiscordMessage.create(msg.channel_id, "Erro ao acessar a API de paises.")
-        :ok
+        _ ->
+          DiscordMessage.create(msg.channel_id, "Pais nao encontrado.")
+      end
     end
-  end
-
-  defp tratar_resposta_pais(body, msg) do
-    case Jason.decode(body) do
-      {:ok, [%{"capital" => [capital | _], "population" => population} | _]} ->
-        buscar_curiosidade(capital, population, msg)
-
-      {:ok, _data} ->
-        DiscordMessage.create(msg.channel_id, "Nao foi possivel ler os dados do pais.")
-        :ok
-
-      {:error, _reason} ->
-        DiscordMessage.create(msg.channel_id, "Erro ao interpretar a resposta da API de paises.")
-        :ok
-    end
-  end
-
-  defp buscar_curiosidade(capital, population, msg) do
-    capital
-    |> montar_url_wikipedia()
-    |> consultar_wikipedia(capital, population, msg)
-  end
-
-  defp montar_url_wikipedia(capital) do
-    capital_formatada = URI.encode(capital)
-    "#{@wikipedia_api_url}/#{capital_formatada}"
-  end
-
-  defp consultar_wikipedia(url, capital, population, msg) do
-    case HTTPoison.get(url) do
-      {:ok, %{status_code: 200, body: body}} ->
-        tratar_resposta_wikipedia(body, capital, population, msg)
-
-      {:ok, %{status_code: 404}} ->
-        responder_sem_curiosidade(capital, population, msg)
-
-      {:ok, %{status_code: _status_code}} ->
-        responder_sem_curiosidade(capital, population, msg)
-
-      {:error, _reason} ->
-        responder_sem_curiosidade(capital, population, msg)
-    end
-  end
-
-  defp tratar_resposta_wikipedia(body, capital, population, msg) do
-    case Jason.decode(body) do
-      {:ok, %{"extract" => curiosidade}} when is_binary(curiosidade) ->
-        resposta = """
-        Capital: #{capital}
-        Populacao: #{formatar_populacao(population)}
-        Curiosidade: #{curiosidade}
-        """
-
-        DiscordMessage.create(msg.channel_id, resposta)
-        :ok
-
-      {:ok, _data} ->
-        responder_sem_curiosidade(capital, population, msg)
-
-      {:error, _reason} ->
-        responder_sem_curiosidade(capital, population, msg)
-    end
-  end
-
-  defp responder_sem_curiosidade(capital, population, msg) do
-    resposta = """
-    Capital: #{capital}
-    Populacao: #{formatar_populacao(population)}
-    Curiosidade: Nao foi possivel obter um resumo da capital.
-    """
-
-    DiscordMessage.create(msg.channel_id, resposta)
-    :ok
-  end
-
-  defp formatar_populacao(population) when is_integer(population) do
-    Integer.to_string(population)
   end
 end

@@ -11,7 +11,6 @@ defmodule ExBot.MixProject do
     ]
   end
 
-  # Run "mix help compile.app" to learn about applications.
   def application do
     [
       extra_applications: [:logger],
@@ -19,14 +18,11 @@ defmodule ExBot.MixProject do
     ]
   end
 
-  # Run "mix help deps" to learn about dependencies.
   defp deps do
     [
       {:nostrum, "~> 0.10", runtime: Mix.env() != :test},
       {:httpoison, "~> 2.2"},
-      {:tesla, "~> 1.16"},
-      {:jason, "~> 1.4"},
-      {:hackney, "~> 1.25"}
+      {:jason, "~> 1.4"}
     ]
   end
 end

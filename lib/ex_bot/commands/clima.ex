@@ -1,92 +1,32 @@
 defmodule ExBot.Commands.Clima do
-  @moduledoc """
-  Comando `!clima`.
-  """
-
   alias Nostrum.Api.Message, as: DiscordMessage
-  alias Nostrum.Struct.Message
 
-  @api_url "https://wttr.in"
+  def run(msg) do
+    cidade =
+      msg.content
+      |> String.replace_prefix("!clima", "")
+      |> String.trim()
 
-  @spec handle(Message.t()) :: :ok
-  def handle(%Message{content: "!clima", channel_id: channel_id}) do
-    DiscordMessage.create(channel_id, "Use o comando assim: !clima nome_da_cidade")
-    :ok
-  end
+    if cidade == "" do
+      DiscordMessage.create(msg.channel_id, "Use: !clima nome_da_cidade")
+    else
+      url = "https://wttr.in/#{URI.encode(cidade)}?format=j1"
 
-  def handle(%Message{content: "!clima " <> cidade} = msg) do
-    cidade
-    |> String.trim()
-    |> buscar_clima(msg)
-  end
+      case HTTPoison.get(url) do
+        {:ok, response} ->
+          {:ok, json} = Jason.decode(response.body)
+          atual = List.first(json["current_condition"])
+          temperatura = atual["temp_C"]
+          descricao = atual["weatherDesc"] |> List.first() |> Map.get("value")
 
-  def handle(_msg) do
-    :ok
-  end
+          DiscordMessage.create(
+            msg.channel_id,
+            "Clima em #{cidade}:\n#{temperatura} C\n#{descricao}"
+          )
 
-  defp buscar_clima("", msg) do
-    DiscordMessage.create(msg.channel_id, "Informe uma cidade valida.")
-    :ok
-  end
-
-  defp buscar_clima(cidade, msg) do
-    cidade
-    |> montar_url()
-    |> consultar_api(msg)
-  end
-
-  defp montar_url(cidade) do
-    cidade_formatada = URI.encode(cidade)
-    "#{@api_url}/#{cidade_formatada}?format=j1&lang=pt-br"
-  end
-
-  defp consultar_api(url, msg) do
-    case HTTPoison.get(url) do
-      {:ok, %{status_code: 200, body: body}} ->
-        tratar_resposta(body, msg)
-
-      {:ok, %{status_code: _status_code}} ->
-        DiscordMessage.create(msg.channel_id, "Nao foi possivel consultar o clima agora.")
-        :ok
-
-      {:error, _reason} ->
-        DiscordMessage.create(msg.channel_id, "Erro ao acessar a API de clima.")
-        :ok
-    end
-  end
-
-  defp tratar_resposta(body, msg) do
-    case Jason.decode(body) do
-      {:ok,
-       %{
-         "current_condition" => [
-           %{
-             "temp_C" => temp,
-             "weatherDesc" => [%{"value" => descricao} | _]
-           }
-           | _
-         ],
-         "nearest_area" => [
-           %{"areaName" => [%{"value" => nome} | _]}
-           | _
-         ]
-       }} ->
-        resposta = """
-        Clima em #{nome}:
-        #{temp} C
-        #{descricao}
-        """
-
-        DiscordMessage.create(msg.channel_id, resposta)
-        :ok
-
-      {:ok, _data} ->
-        DiscordMessage.create(msg.channel_id, "Cidade nao encontrada.")
-        :ok
-
-      {:error, _reason} ->
-        DiscordMessage.create(msg.channel_id, "Erro ao interpretar a resposta da API.")
-        :ok
+        _ ->
+          DiscordMessage.create(msg.channel_id, "Nao foi possivel consultar o clima.")
+      end
     end
   end
 end

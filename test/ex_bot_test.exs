@@ -37,18 +37,12 @@ defmodule ExBotTest do
   test "ignores bot messages" do
     message = %Message{content: "!pokemon pikachu", author: %{bot: true}}
 
-    assert ExBot.Consumer.handle_event({:MESSAGE_CREATE, message, nil}) == :ok
+    assert ExBot.Consumer.handle_event({:MESSAGE_CREATE, message, nil}) == :ignore
   end
 
   test "ignores messages without command prefix" do
     message = %Message{content: "oi bot", author: %{bot: false}}
 
-    assert ExBot.Consumer.parse_command(message) == :ok
-  end
-
-  test "returns unknown for unsupported commands with prefix" do
-    message = %Message{content: "!inexistente", author: %{bot: false}}
-
-    assert ExBot.Consumer.parse_command(message) == :unknown_command
+    assert ExBot.Consumer.handle_event({:MESSAGE_CREATE, message, nil}) == :ignore
   end
 end

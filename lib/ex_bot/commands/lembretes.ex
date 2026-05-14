@@ -1,31 +1,18 @@
 defmodule ExBot.Commands.Lembretes do
-  @moduledoc """
-  Comando `!lembretes`.
-  """
-
   alias Nostrum.Api.Message, as: DiscordMessage
-  alias Nostrum.Struct.Message
 
-  @spec handle(Message.t()) :: :ok
-  def handle(%Message{author: %{id: user_id}, channel_id: channel_id}) do
-    lembretes = ExBot.Store.get_reminders(user_id)
+  def run(msg) do
+    lembretes = ExBot.Store.get_reminders(msg.author.id)
 
     if lembretes == [] do
-      DiscordMessage.create(channel_id, "Voce nao possui lembretes salvos.")
-      :ok
+      DiscordMessage.create(msg.channel_id, "Voce nao possui lembretes salvos.")
     else
-      resposta = """
-      Seus lembretes:
-      #{formatar_lembretes(lembretes)}
-      """
+      texto =
+        lembretes
+        |> Enum.map(fn lembrete -> "- #{lembrete}" end)
+        |> Enum.join("\n")
 
-      DiscordMessage.create(channel_id, resposta)
-      :ok
+      DiscordMessage.create(msg.channel_id, "Seus lembretes:\n#{texto}")
     end
-  end
-
-  defp formatar_lembretes(lembretes) do
-    lembretes
-    |> Enum.map_join("\n", fn lembrete -> "- #{lembrete}" end)
   end
 end

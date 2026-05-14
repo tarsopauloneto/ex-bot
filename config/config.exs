@@ -1,9 +1,6 @@
 import Config
 
-config :ex_bot,
-  start_discord_bot: config_env() != :test
-
-config :tesla, adapter: Tesla.Adapter.Hackney
+config :ex_bot, start_discord_bot: config_env() != :test
 
 config :nostrum,
   ffmpeg: false,
